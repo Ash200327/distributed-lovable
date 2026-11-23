@@ -54,7 +54,7 @@ spec:
       serviceAccountName: workspace-service-account
       containers:
         - name: workspace-service
-          image: YOUR_DOCKERHUB_USERNAME/lovable-workspace-service:latest
+          image: yehashhai/lovable-workspace-service:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 9020

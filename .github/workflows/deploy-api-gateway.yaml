@@ -3,13 +3,14 @@ name: Deploy API Gateway Service
 on:
   push:
     branches:
+      - main
       - master
     paths:
       - 'api-gateway/**'
 
 env:
   SERVICE_NAME: api-gateway
-  IMAGE_NAME: YOUR_DOCKERHUB_USERNAME/lovable-api-gateway
+  IMAGE_NAME: yehashhai/lovable-api-gateway
 
 permissions:
   id-token: write

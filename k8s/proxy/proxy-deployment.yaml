@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: lovable-me-proxy
-          image: YOUR_DOCKERHUB_USERNAME/lovable-me-proxy:latest
+          image: yehashhai/lovable-me-proxy:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 80

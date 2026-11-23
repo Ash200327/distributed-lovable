@@ -4,8 +4,8 @@ spring:
 
   cloud:
     config.server.git:
-      uri: ${CONFIG_GIT_URI:https://github.com/YOUR_GITHUB_USERNAME/lovable-config-server}
-      username: ${GIT_USERNAME:YOUR_GITHUB_USERNAME}
+      uri: ${CONFIG_GIT_URI:https://github.com/Ash200327/lovable-config-server}
+      username: ${GIT_USERNAME:Ash200327}
       password: ${GIT_PASSWORD:YOUR_GITHUB_PAT}
       default-label: ${CONFIG_GIT_LABEL:master}
 
@@ -29,7 +29,7 @@ spring:
     discovery:
       enabled: false
     config.server.git:
-      uri: https://github.com/YOUR_GITHUB_USERNAME/lovable-config-server
+      uri: https://github.com/Ash200327/lovable-config-server
       username: ${GIT_USERNAME}
       password: ${GIT_PASSWORD}
 

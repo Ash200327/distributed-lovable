@@ -3,13 +3,14 @@ name: Deploy Account Service
 on:
   push:
     branches:
+      - main
       - master
     paths:
       - 'account-service/**'
 
 env:
   SERVICE_NAME: account-service
-  IMAGE_NAME: YOUR_DOCKERHUB_USERNAME/lovable-account-service
+  IMAGE_NAME: yehashhai/lovable-account-service
 
 permissions:
   id-token: write

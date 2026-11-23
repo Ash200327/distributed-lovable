@@ -3,13 +3,14 @@ name: Deploy Config Service
 on:
   push:
     branches:
+      - main
       - master
     paths:
       - 'config-service/**'
 
 env:
   SERVICE_NAME: config-service
-  IMAGE_NAME: YOUR_DOCKERHUB_USERNAME/lovable-config-service
+  IMAGE_NAME: yehashhai/lovable-config-service
 
 permissions:
   id-token: write

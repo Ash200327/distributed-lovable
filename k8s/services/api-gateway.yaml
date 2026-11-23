@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: api-gateway
-          image: YOUR_DOCKERHUB_USERNAME/lovable-api-gateway:latest
+          image: yehashhai/lovable-api-gateway:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 8080

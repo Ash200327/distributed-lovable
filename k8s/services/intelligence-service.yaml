@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: intelligence-service
-          image: YOUR_DOCKERHUB_USERNAME/lovable-intelligence-service:latest
+          image: yehashhai/lovable-intelligence-service:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 9030

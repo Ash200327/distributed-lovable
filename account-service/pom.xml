@@ -196,7 +196,7 @@
                 <version>3.4.4</version>
                 <configuration>
                     <to>
-                        <image>docker.io/YOUR_DOCKERHUB_USERNAME/lovable-${project.name}:${project.version}</image>
+                        <image>docker.io/yehashhai/lovable-${project.name}:${project.version}</image>
                         <tags>
                             <tag>latest</tag>
                         </tags>

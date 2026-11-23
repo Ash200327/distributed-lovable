@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: account-service
-          image: YOUR_DOCKERHUB_USERNAME/lovable-account-service:latest
+          image: yehashhai/lovable-account-service:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 9050      
