@@ -10,7 +10,9 @@ import com.codingshuttle.distributed_lovable.workspace_service.mapper.ProjectFil
 import com.codingshuttle.distributed_lovable.workspace_service.repository.ProjectFileRepository;
 import com.codingshuttle.distributed_lovable.workspace_service.repository.ProjectRepository;
 import com.codingshuttle.distributed_lovable.workspace_service.service.ProjectFileService;
+import io.minio.BucketExistsArgs;
 import io.minio.GetObjectArgs;
+import io.minio.MakeBucketArgs;
 import io.minio.MinioClient;
 import io.minio.PutObjectArgs;
 import jakarta.transaction.Transactional;
@@ -39,11 +41,26 @@ public class ProjectFileServiceImpl implements ProjectFileService {
     private final MinioClient minioClient;
     private final ProjectFileMapper projectFileMapper;
 
-    @Value("${minio.project-bucket}")
+    @Value("${minio.project-bucket:projects}")
     private String projectBucket;
 
-    private static final String BUCKET_NAME = "projects";
+    private static final String DEFAULT_BUCKET = "projects";
 
+    private String getBucketName() {
+        return (projectBucket != null && !projectBucket.isBlank()) ? projectBucket : DEFAULT_BUCKET;
+    }
+
+    private void ensureBucketExists(String bucket) {
+        try {
+            boolean found = minioClient.bucketExists(BucketExistsArgs.builder().bucket(bucket).build());
+            if (!found) {
+                minioClient.makeBucket(MakeBucketArgs.builder().bucket(bucket).build());
+                log.info("Auto-created MinIO bucket: {}", bucket);
+            }
+        } catch (Exception e) {
+            log.warn("Could not verify/create MinIO bucket '{}': {}", bucket, e.getMessage());
+        }
+    }
 
     @Override
     public FileTreeDto getFileTree(Long projectId) {
@@ -58,7 +75,7 @@ public class ProjectFileServiceImpl implements ProjectFileService {
         try (
                 InputStream is = minioClient.getObject(
                         GetObjectArgs.builder()
-                                .bucket(BUCKET_NAME)
+                                .bucket(getBucketName())
                                 .object(objectName)
                                 .build())) {
 
@@ -81,7 +98,7 @@ public class ProjectFileServiceImpl implements ProjectFileService {
 
                 try (InputStream is = minioClient.getObject(
                         GetObjectArgs.builder()
-                                .bucket(BUCKET_NAME)
+                                .bucket(getBucketName())
                                 .object(objectName)
                                 .build())) {
 
@@ -113,12 +130,15 @@ public class ProjectFileServiceImpl implements ProjectFileService {
         String objectKey = projectId + "/" + cleanPath;
 
         try {
+            String bucket = getBucketName();
+            ensureBucketExists(bucket);
+
             byte[] contentBytes = content.getBytes(StandardCharsets.UTF_8);
             InputStream inputStream = new ByteArrayInputStream(contentBytes);
             // saving the file content
             minioClient.putObject(
                     PutObjectArgs.builder()
-                            .bucket(projectBucket)
+                            .bucket(bucket)
                             .object(objectKey)
                             .stream(inputStream, contentBytes.length, -1)
                             .contentType(determineContentType(path))
