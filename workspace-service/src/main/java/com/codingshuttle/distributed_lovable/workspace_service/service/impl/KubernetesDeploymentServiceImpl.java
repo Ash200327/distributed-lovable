@@ -58,6 +58,22 @@ public class KubernetesDeploymentServiceImpl implements DeploymentService {
         return claimAndStartNewPod(projectId, domain, formattedUrl);
     }
 
+    @Override
+    public void cleanupDeployment(Long projectId) {
+        String domain = "project-" + projectId + "." + baseDomain;
+        try {
+            redisTemplate.delete("route:" + domain);
+            Pod activePod = findActivePod(projectId);
+            if (activePod != null) {
+                String podName = activePod.getMetadata().getName();
+                client.pods().inNamespace(namespace).withName(podName).delete();
+                log.info("Cleaned up preview pod {} and route {} for project {}", podName, domain, projectId);
+            }
+        } catch (Exception e) {
+            log.warn("Non-fatal error cleaning up preview deployment for project {}: {}", projectId, e.getMessage());
+        }
+    }
+
     private Pod findActivePod(Long projectId) {
         return client.pods().inNamespace(namespace)
                 .withLabel(PROJECT_LABEL, projectId.toString())

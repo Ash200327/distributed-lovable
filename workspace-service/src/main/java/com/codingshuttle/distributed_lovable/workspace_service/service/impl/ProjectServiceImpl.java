@@ -17,6 +17,7 @@ import com.codingshuttle.distributed_lovable.workspace_service.mapper.ProjectMap
 import com.codingshuttle.distributed_lovable.workspace_service.repository.ProjectMemberRepository;
 import com.codingshuttle.distributed_lovable.workspace_service.repository.ProjectRepository;
 import com.codingshuttle.distributed_lovable.workspace_service.security.SecurityExpressions;
+import com.codingshuttle.distributed_lovable.workspace_service.service.DeploymentService;
 import com.codingshuttle.distributed_lovable.workspace_service.service.ProjectService;
 import com.codingshuttle.distributed_lovable.workspace_service.service.ProjectTemplateService;
 import jakarta.transaction.Transactional;
@@ -42,6 +43,7 @@ public class ProjectServiceImpl implements ProjectService {
     ProjectTemplateService projectTemplateService;
     AccountClient accountClient;
     SecurityExpressions securityExpressions;
+    DeploymentService deploymentService;
 
     @Override
     public ProjectResponse createProject(ProjectRequest request) {
@@ -113,6 +115,7 @@ public class ProjectServiceImpl implements ProjectService {
 
         project.setDeletedAt(Instant.now());
         projectRepository.save(project);
+        deploymentService.cleanupDeployment(projectId);
     }
 
     @Override

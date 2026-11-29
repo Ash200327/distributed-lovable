@@ -56,8 +56,17 @@ const server = http.createServer(async (req, res) => {
     proxy.web(req, res, { target }, (e) => {
         console.error(`Proxy Error (Web): ${hostname} -> ${e.message}`);
         if (!res.headersSent) {
-            res.writeHead(502);
-            res.end('Preview server unavailable or starting...');
+            const acceptsHtml = (req.headers.accept || '').includes('text/html');
+            if (acceptsHtml) {
+                res.writeHead(503, {
+                    'Content-Type': 'text/html; charset=utf-8',
+                    'Cache-Control': 'no-store'
+                });
+                res.end(`<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="refresh" content="3"><title>Starting Preview...</title><style>body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#111;color:#e5e7eb;font-family:system-ui,sans-serif;text-align:center}.spin{width:28px;height:28px;border:3px solid #333;border-top-color:#6366f1;border-radius:50%;animation:s 1s linear infinite;margin:0 auto 14px}@keyframes s{to{transform:rotate(360deg)}}p{color:#9ca3af;font-size:13px}</style></head><body><div><div class="spin"></div><div>Starting preview server...</div><p>Installing packages &amp; booting Vite (auto-refreshing)</p></div></body></html>`);
+            } else {
+                res.writeHead(502);
+                res.end('Preview server unavailable or starting...');
+            }
         }
     });
 });
