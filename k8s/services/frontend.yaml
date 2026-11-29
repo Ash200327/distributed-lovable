@@ -16,7 +16,7 @@ spec:
       containers:
         - name: lovable-frontend
           image: yehashhai/lovable-frontend:latest
-          imagePullPolicy: Always
+          imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 80
           resources:

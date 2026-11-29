@@ -22,7 +22,7 @@ metadata:
   name: lovable-shared-config
   namespace: lovable-core
 data:
-  PREVIEW_DOMAIN: "previews.lovable.local"
+  PREVIEW_DOMAIN: "previews.130.210.94.193.sslip.io"
   PREVIEW_NAMESPACE: "lovable-previews"
   PROXY_PORT: "80"
-  APP_FRONTEND_URL: "http://lovable.local"
+  APP_FRONTEND_URL: "http://130.210.94.193.sslip.io"
