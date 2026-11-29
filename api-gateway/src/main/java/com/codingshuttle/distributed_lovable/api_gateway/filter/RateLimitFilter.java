@@ -29,9 +29,9 @@ import java.util.concurrent.ConcurrentLinkedDeque;
 public class RateLimitFilter implements GlobalFilter, Ordered {
 
     private static final long WINDOW_MS = 60L * 60L * 1000L; // 1 hour
-    private static final int MAX_SIGNUPS_PER_HOUR = 5;
-    private static final int MAX_CHAT_PER_HOUR = 25;
-    private static final int MAX_DEPLOYS_PER_HOUR = 15;
+    private static final int MAX_SIGNUPS_PER_HOUR = 10;
+    private static final int MAX_CHAT_PER_HOUR = 60;
+    private static final int MAX_DEPLOYS_PER_HOUR = 30;
     private static final int MAX_TRACKED_KEYS = 5000;
 
     private final ConcurrentHashMap<String, Deque<Long>> requestWindows = new ConcurrentHashMap<>();
