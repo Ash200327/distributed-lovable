@@ -1,6 +1,7 @@
 package com.codingshuttle.distributed_lovable.account_service.controller;
 
 import com.codingshuttle.distributed_lovable.account_service.dto.subscription.*;
+import com.codingshuttle.distributed_lovable.common_lib.dto.PlanDto;
 import com.codingshuttle.distributed_lovable.account_service.service.PaymentProcessor;
 import com.codingshuttle.distributed_lovable.account_service.service.SubscriptionService;
 import com.stripe.exception.SignatureVerificationException;
@@ -33,6 +34,11 @@ public class BillingController {
     @GetMapping("/api/me/subscription")
     public ResponseEntity<SubscriptionResponse> getMySubscription() {
         return ResponseEntity.ok(subscriptionService.getCurrentSubscription());
+    }
+
+    @GetMapping("/api/me/plan")
+    public ResponseEntity<PlanDto> getMyPlan() {
+        return ResponseEntity.ok(subscriptionService.getCurrentSubscribedPlanByUser());
     }
 
     @PostMapping("/api/payments/checkout")
