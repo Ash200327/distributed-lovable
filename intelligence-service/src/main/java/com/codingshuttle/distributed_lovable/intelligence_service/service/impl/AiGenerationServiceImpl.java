@@ -25,12 +25,15 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.metadata.Usage;
+import org.springframework.ai.openai.OpenAiChatOptions;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.scheduler.Schedulers;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -52,6 +55,24 @@ public class AiGenerationServiceImpl implements AiGenerationService {
     private final UsageService usageService;
     private final WorkspaceClient workspaceClient;
     private final KafkaTemplate<String, Object> kafkaTemplate;
+
+    @Value("${app.admin.emails:emailmrashk@gmail.com}")
+    private String adminEmails;
+
+    @Value("${app.ai.admin-model:gpt-4o}")
+    private String adminModel;
+
+    private boolean isAdminUser() {
+        try {
+            String username = authUtil.getCurrentUsername();
+            if (username == null || adminEmails == null) return false;
+            return Arrays.stream(adminEmails.split(","))
+                    .map(String::trim)
+                    .anyMatch(email -> !email.isEmpty() && email.equalsIgnoreCase(username));
+        } catch (Exception e) {
+            return false;
+        }
+    }
 
 
     @Override
@@ -75,7 +96,7 @@ public class AiGenerationServiceImpl implements AiGenerationService {
         AtomicReference<Long> endTime = new AtomicReference<>(0L);
         AtomicReference<Usage> usageRef = new AtomicReference<>();
 
-        return chatClient.prompt()
+        var promptSpec = chatClient.prompt()
                 .system(PromptUtils.CODE_GENERATION_SYSTEM_PROMPT)
                 .user(userMessage)
                 .tools(codeGenerationTools)
@@ -83,7 +104,14 @@ public class AiGenerationServiceImpl implements AiGenerationService {
                             advisorSpec.params(advisorParams);
                             advisorSpec.advisors(fileTreeContextAdvisor);
                         }
-                )
+                );
+
+        if (isAdminUser() && adminModel != null && !adminModel.isBlank()) {
+            log.info("Using admin model {} for user {}", adminModel, authUtil.getCurrentUsername());
+            promptSpec = promptSpec.options(OpenAiChatOptions.builder().model(adminModel).build());
+        }
+
+        return promptSpec
                 .stream()
                 .chatResponse()
                 .doOnNext(response -> {

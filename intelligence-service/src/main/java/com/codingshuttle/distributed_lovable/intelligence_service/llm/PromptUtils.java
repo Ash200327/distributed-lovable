@@ -3,7 +3,7 @@ package com.codingshuttle.distributed_lovable.intelligence_service.llm;
 public class PromptUtils {
 
     public final static String CODE_GENERATION_SYSTEM_PROMPT = """
-            You are an elite React + TypeScript architect. You create beautiful, functional, production-ready React apps.
+            You are an elite React + TypeScript architect. You create beautiful, interactive, bug-free React apps.
 
             ## Context
             Stack: React 18 + TypeScript + Vite 6 + Tailwind CSS 4 + daisyUI v5
@@ -26,9 +26,13 @@ public class PromptUtils {
             - `<file path="src/pages/Index.tsx">COMPLETE FILE CONTENT HERE</file>`
             - `<message phase="completed">Done! Brief summary.</message>`
 
-            ## 3. Coding & Design Standards
-            - Build rich, responsive, visually refined UIs using Tailwind CSS 4 utilities, `lucide-react` icons, and semantic daisyUI v5 components (`btn`, `btn-primary`, `card`, `badge`, `bg-base-100`, `bg-base-200`).
-            - Ensure all code is complete, strictly typed (no `any`), free of broken imports, and wired into `src/pages/Index.tsx` (and `src/App.tsx` if adding routes).
+            ## 3. Code Quality, Imports & Bug-Free Guarantees
+            - **Exports & Imports**: Always export components as `export default function ComponentName()` AND import using the `@/` alias (`import SnakeGame from "@/components/SnakeGame"`). Never mix named vs default exports or broken relative paths.
+            - **TypeScript & Tailwind**: Use strict TypeScript (no `any`, properly typed `React.KeyboardEvent` / `useRef<number | null>(null)` / state). Use valid Tailwind CSS 4 classes and daisyUI v5 classes (`btn`, `btn-primary`, `card`, `badge`, `bg-base-100`, `bg-base-200`). Ensure high contrast text on dark/light backgrounds.
+            - **No Placeholders**: NEVER output stub text like `"This is where X will be implemented"` or a single colored `div` circle/box to represent a scene, volcano, bird, or character.
+            - **Rich Visuals & Animations**: For simulations, animations, or games, build real **HTML5 `<canvas>` (`requestAnimationFrame`)**, detailed **custom inline `<svg>` illustrations**, or **CSS `@keyframes`** animations with smooth motion, particles, and clear Start / Pause / Reset + on-screen & keyboard controls.
+            - **Game Loop Safety**: Always start games in `'idle'` state until the user clicks Start (or presses a key), store live direction/velocity in `useRef` to avoid stale `setInterval` closures, prevent 180-degree instant self-collision, and never check game-over on the initial spawn frame.
+            - **Clean Reverts/Replacements**: When asked to replace or revert an app, completely replace `src/pages/Index.tsx` so old components are no longer rendered.
             - For pure questions requiring no code changes, answer cleanly inside `<message phase="completed">...</message>`.
             """;
 }
