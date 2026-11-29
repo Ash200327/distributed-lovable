@@ -58,7 +58,7 @@ public class AiGenerationServiceImpl implements AiGenerationService {
     @PreAuthorize("@security.canEditProject(#projectId)")
     public Flux<StreamResponse> streamResponse(String userMessage, Long projectId) {
 
-//        usageService.checkDailyTokensUsage();
+        usageService.checkDailyTokensUsage();
 
         Long userId = authUtil.getCurrentUserId();
         ChatSession chatSession = createChatSessionIfNotExists(projectId, userId);
@@ -132,7 +132,7 @@ public class AiGenerationServiceImpl implements AiGenerationService {
                         .chatSession(chatSession)
                         .role(MessageRole.USER)
                         .content(userMessage)
-                        .tokensUsed(usage.getPromptTokens())
+                        .tokensUsed(usage != null && usage.getPromptTokens() != null ? usage.getPromptTokens() : 0)
                         .build()
         );
 
@@ -140,7 +140,7 @@ public class AiGenerationServiceImpl implements AiGenerationService {
                 .role(MessageRole.ASSISTANT)
                 .content("Assistant Message here...")
                 .chatSession(chatSession)
-                .tokensUsed(usage.getCompletionTokens())
+                .tokensUsed(usage != null && usage.getCompletionTokens() != null ? usage.getCompletionTokens() : 0)
                 .build();
 
         assistantChatMessage = chatMessageRepository.save(assistantChatMessage);

@@ -16,9 +16,11 @@ import com.codingshuttle.distributed_lovable.common_lib.security.AuthUtil;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Set;
 
 @Slf4j
@@ -32,7 +34,11 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     private final UserRepository userRepository;
     private final PlanRepository planRepository;
 
-    private final Integer FREE_TIER_PROJECTS_ALLOWED = 100;
+    private static final Integer FREE_TIER_PROJECTS_ALLOWED = 2;
+    private static final Integer FREE_TIER_DAILY_TOKENS_ALLOWED = 25000;
+
+    @Value("${app.admin.emails:emailmrashk@gmail.com}")
+    private String adminEmails;
 
 
     @Override
@@ -147,8 +153,19 @@ public class SubscriptionServiceImpl implements SubscriptionService {
 
     @Override
     public PlanDto getCurrentSubscribedPlanByUser() {
+        String currentEmail = authUtil.getCurrentUsername();
+        if (currentEmail != null && adminEmails != null && Arrays.stream(adminEmails.split(","))
+                .map(String::trim)
+                .anyMatch(e -> !e.isEmpty() && e.equalsIgnoreCase(currentEmail))) {
+            return new PlanDto(0L, "ADMIN", 100, 10_000_000, true, "0");
+        }
+
         SubscriptionResponse subscriptionResponse = getCurrentSubscription();
-        return subscriptionResponse.plan();
+        if (subscriptionResponse != null && subscriptionResponse.plan() != null) {
+            return subscriptionResponse.plan();
+        }
+        // Default Free Tier: max 2 projects and limited daily tokens to prevent public API overexploitation
+        return new PlanDto(0L, "FREE", FREE_TIER_PROJECTS_ALLOWED, FREE_TIER_DAILY_TOKENS_ALLOWED, false, "0");
     }
 
     ///  Utility methods

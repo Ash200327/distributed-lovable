@@ -1,10 +1,12 @@
 package com.codingshuttle.distributed_lovable.intelligence_service.repository;
 
+import com.codingshuttle.distributed_lovable.common_lib.enums.MessageRole;
 import com.codingshuttle.distributed_lovable.intelligence_service.entity.ChatMessage;
 import com.codingshuttle.distributed_lovable.intelligence_service.entity.ChatSession;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+import java.time.Instant;
 import java.util.List;
 
 public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> {
@@ -16,6 +18,10 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> 
             ORDER BY m.createdAt ASC, e.sequenceOrder ASC
             """)
     List<ChatMessage> findByChatSession(ChatSession chatSession);
+
+    long countByChatSession_Id_UserIdAndRole(Long userId, MessageRole role);
+
+    long countByRoleAndCreatedAtAfter(MessageRole role, Instant since);
 }
 
 

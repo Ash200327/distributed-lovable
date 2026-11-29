@@ -50,11 +50,19 @@ public class AuthUtil {
     }
 
     public Long getCurrentUserId() {
+        return getCurrentPrincipal().userId();
+    }
+
+    public String getCurrentUsername() {
+        return getCurrentPrincipal().username();
+    }
+
+    public JwtUserPrincipal getCurrentPrincipal() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if(authentication == null || !(authentication.getPrincipal() instanceof JwtUserPrincipal userPrincipal)) {
             throw new AuthenticationCredentialsNotFoundException("No JWT Found");
         }
-        return userPrincipal.userId();
+        return userPrincipal;
     }
 
 }
