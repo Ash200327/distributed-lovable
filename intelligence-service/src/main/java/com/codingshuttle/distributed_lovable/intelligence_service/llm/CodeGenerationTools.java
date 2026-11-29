@@ -30,13 +30,16 @@ public class CodeGenerationTools {
 
             log.info("Requested file: {}", cleanPath);
 
-            String content = workspaceClient.getFileContent(projectId, cleanPath);
-
-            result.add(String.format(
-                    "--- START OF FILE: %s ---\n%s\n--- END OF FILE ---",
-                    cleanPath, content
-            ));
-
+            try {
+                String content = workspaceClient.getFileContent(projectId, cleanPath);
+                result.add(String.format(
+                        "--- START OF FILE: %s ---\n%s\n--- END OF FILE ---",
+                        cleanPath, content
+                ));
+            } catch (Exception e) {
+                log.warn("Could not read file {} for project {}: {}", cleanPath, projectId, e.getMessage());
+                result.add("File not found in project: " + cleanPath);
+            }
         }
 
         return result;

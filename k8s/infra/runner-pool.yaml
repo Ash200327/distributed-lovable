@@ -18,15 +18,46 @@ spec:
       volumes:
         - name: workspace
           emptyDir: {}
+        - name: starter-cache
+          emptyDir: {}
+      initContainers:
+        - name: fetch-starter-pkg
+          image: pgsty/mc:latest
+          command: ["/bin/sh", "-c", "mc cp myminio/starter-projects/react-vite-tailwind-daisyui-starter/package.json /opt/starter/package.json || true"]
+          env:
+            - name: MINIO_USER
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: MINIO_ROOT_USER
+            - name: MINIO_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: MINIO_ROOT_PASSWORD
+            - name: MC_HOST_myminio
+              value: "http://$(MINIO_USER):$(MINIO_PASS)@minio.lovable-core.svc.cluster.local:9000"
+          volumeMounts:
+            - name: starter-cache
+              mountPath: /opt/starter
       containers:
         # 1. THE RUNNER (Vite / Node.js)
         - name: runner
           image: node:20-alpine
           workingDir: /app
-          command: ["/bin/sh", "-c", "sleep infinity"]
+          command:
+            - /bin/sh
+            - -c
+            - |
+              if [ -f /opt/starter/package.json ]; then
+                (cd /opt/starter && npm install --no-audit --no-fund && touch /opt/starter/.ready) >/tmp/prewarm.log 2>&1 &
+              fi
+              exec sleep infinity
           volumeMounts:
             - name: workspace
               mountPath: /app
+            - name: starter-cache
+              mountPath: /opt/starter
           ports:
             - containerPort: 5173
           resources:

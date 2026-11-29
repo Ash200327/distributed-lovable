@@ -57,8 +57,52 @@ public class FileTreeContextAdvisor implements StreamAdvisor {
         }
 
         List<FileNode> fileTree = workspaceClient.getFileTree(projectId).files();
-        String fileTreeContext = "\n\n ---- FILE_TREE ----\n"+fileTree.toString();
-        allMessages.add(new SystemMessage(fileTreeContext));
+        StringBuilder contextBuilder = new StringBuilder();
+        contextBuilder.append("\n\n---- FILE_TREE ----\n").append(fileTree.toString());
+
+        // Preload key entry & source files so the model can immediately generate <file> edits reliably
+        List<String> priorityPaths = List.of(
+                "package.json",
+                "index.html",
+                "src/App.tsx",
+                "src/pages/Index.tsx",
+                "src/index.css"
+        );
+        List<String> pathsToPreload = new ArrayList<>();
+        for (String p : priorityPaths) {
+            if (fileTree.stream().anyMatch(f -> p.equals(f.path()))) {
+                pathsToPreload.add(p);
+            }
+        }
+        // Also include up to 4 other small src/ ts/tsx/css files if present
+        for (FileNode node : fileTree) {
+            String p = node.path();
+            if (pathsToPreload.size() >= 9) break;
+            if (!pathsToPreload.contains(p) && p.startsWith("src/")
+                    && (p.endsWith(".tsx") || p.endsWith(".ts") || p.endsWith(".css"))) {
+                pathsToPreload.add(p);
+            }
+        }
+
+        if (!pathsToPreload.isEmpty()) {
+            contextBuilder.append("\n\n---- CURRENT_FILE_CONTENTS ----\n");
+            int totalChars = 0;
+            for (String path : pathsToPreload) {
+                if (totalChars > 16000) break;
+                try {
+                    String content = workspaceClient.getFileContent(projectId, path);
+                    if (content != null) {
+                        contextBuilder.append("--- START OF FILE: ").append(path).append(" ---\n")
+                                .append(content).append("\n--- END OF FILE ---\n");
+                        totalChars += content.length();
+                    }
+                } catch (Exception e) {
+                    log.debug("Skipped preloading {}: {}", path, e.getMessage());
+                }
+            }
+        }
+
+        allMessages.add(new SystemMessage(contextBuilder.toString()));
 
         allMessages.addAll(userMessages);
 

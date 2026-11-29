@@ -96,7 +96,9 @@ public class AiGenerationServiceImpl implements AiGenerationService {
                         if(response.getMetadata().getUsage() != null) {
                             usageRef.set(response.getMetadata().getUsage());
                         }
-                        fullResponseBuffer.append(content);
+                        if(content != null && !content.isEmpty()) {
+                            fullResponseBuffer.append(content);
+                        }
                     }
 
                 })
