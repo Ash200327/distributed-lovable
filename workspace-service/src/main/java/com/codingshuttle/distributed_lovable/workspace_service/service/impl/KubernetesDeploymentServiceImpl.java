@@ -10,11 +10,15 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayOutputStream;
+import java.util.Comparator;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 
 @Service
 @RequiredArgsConstructor
@@ -32,6 +36,14 @@ public class KubernetesDeploymentServiceImpl implements DeploymentService {
 
     @Value("${app.preview.proxy-port:80}")
     private String proxyPort;
+
+    @Value("${app.preview.ttl-minutes:60}")
+    private long previewTtlMinutes;
+
+    @Value("${app.preview.max-busy-pods:10}")
+    private int maxBusyPods;
+
+    private final ReentrantLock claimLock = new ReentrantLock();
 
     private static final String POOL_LABEL = "status";
     private static final String PROJECT_LABEL = "project-id";
@@ -85,20 +97,33 @@ public class KubernetesDeploymentServiceImpl implements DeploymentService {
     }
 
     private DeployResponse claimAndStartNewPod(Long projectId, String domain, String formattedUrl) {
-        Pod pod = client.pods().inNamespace(namespace)
-                .withLabel(POOL_LABEL, IDLE)
-                .list().getItems().stream()
-                .findFirst()
-                .orElseThrow(() -> new RuntimeException("No idle runners available. Please scale up the runner-pool."));
+        Pod pod;
+        String podName;
 
-        String podName = pod.getMetadata().getName();
-        log.info("Claiming pod {} for project {}", podName, projectId);
+        claimLock.lock();
+        try {
+            // Double-check inside lock so concurrent clicks on the same project reuse one pod
+            Pod existingPod = findActivePod(projectId);
+            if (existingPod != null) {
+                log.info("Found existing pod {} for project {} inside lock. Resuming...", existingPod.getMetadata().getName(), projectId);
+                registerRoute(domain, existingPod);
+                return new DeployResponse(formattedUrl);
+            }
 
-        client.pods().inNamespace(namespace).withName(podName).edit(p -> {
-            p.getMetadata().getLabels().put(POOL_LABEL, BUSY);
-            p.getMetadata().getLabels().put(PROJECT_LABEL, projectId.toString());
-            return p;
-        });
+            evictOldestIfAtCapacity();
+
+            pod = waitForIdlePod();
+            podName = pod.getMetadata().getName();
+            log.info("Claiming pod {} for project {}", podName, projectId);
+
+            client.pods().inNamespace(namespace).withName(podName).edit(p -> {
+                p.getMetadata().getLabels().put(POOL_LABEL, BUSY);
+                p.getMetadata().getLabels().put(PROJECT_LABEL, projectId.toString());
+                return p;
+            });
+        } finally {
+            claimLock.unlock();
+        }
 
         try {
             String initialSyncCmd = String.format("rm -rf /app/* && mc mirror --overwrite myminio/projects/%d/ /app/", projectId);
@@ -123,12 +148,82 @@ public class KubernetesDeploymentServiceImpl implements DeploymentService {
         }
     }
 
+    private void evictOldestIfAtCapacity() {
+        List<Pod> busyPods = client.pods().inNamespace(namespace)
+                .withLabel(POOL_LABEL, BUSY)
+                .list().getItems();
+
+        if (busyPods.size() < maxBusyPods) {
+            return;
+        }
+
+        busyPods.stream()
+                .min(Comparator.comparing(p -> p.getMetadata().getCreationTimestamp() != null
+                        ? p.getMetadata().getCreationTimestamp() : ""))
+                .ifPresent(oldest -> {
+                    String oldPodName = oldest.getMetadata().getName();
+                    String oldProjectId = oldest.getMetadata().getLabels() != null
+                            ? oldest.getMetadata().getLabels().get(PROJECT_LABEL) : null;
+                    if (oldProjectId != null) {
+                        redisTemplate.delete("route:project-" + oldProjectId + "." + baseDomain);
+                    }
+                    client.pods().inNamespace(namespace).withName(oldPodName).delete();
+                    log.info("Evicted oldest busy pod {} (project {}) to enforce maxBusyPods={}", oldPodName, oldProjectId, maxBusyPods);
+                });
+    }
+
+    private Pod waitForIdlePod() {
+        for (int attempt = 0; attempt < 5; attempt++) {
+            Pod idle = client.pods().inNamespace(namespace)
+                    .withLabel(POOL_LABEL, IDLE)
+                    .list().getItems().stream()
+                    .filter(p -> p.getStatus() != null && "Running".equals(p.getStatus().getPhase()))
+                    .findFirst()
+                    .orElse(null);
+            if (idle != null) {
+                return idle;
+            }
+            if (attempt < 4) {
+                try {
+                    Thread.sleep(2000);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+        }
+        throw new RuntimeException("No idle runners available. Please try again in a few seconds.");
+    }
+
+    @Scheduled(fixedDelay = 300_000)
+    public void cleanupExpiredPreviews() {
+        try {
+            List<Pod> busyPods = client.pods().inNamespace(namespace)
+                    .withLabel(POOL_LABEL, BUSY)
+                    .list().getItems();
+
+            for (Pod pod : busyPods) {
+                String podName = pod.getMetadata().getName();
+                String projectId = pod.getMetadata().getLabels() != null
+                        ? pod.getMetadata().getLabels().get(PROJECT_LABEL) : null;
+                String routeKey = projectId != null ? "route:project-" + projectId + "." + baseDomain : null;
+
+                if (routeKey == null || !Boolean.TRUE.equals(redisTemplate.hasKey(routeKey))) {
+                    client.pods().inNamespace(namespace).withName(podName).delete();
+                    log.info("Reaped expired preview pod {} (project {})", podName, projectId);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Preview reaper sweep encountered an error: {}", e.getMessage());
+        }
+    }
+
     private void registerRoute(String domain, Pod pod) {
         String podIp = pod.getStatus().getPodIP();
         if (podIp == null) throw new RuntimeException("Pod is running but has no IP!");
 
-        redisTemplate.opsForValue().set("route:" + domain, podIp + ":5173", 6, TimeUnit.HOURS);
-        log.info("Route Registered: {} -> {}", domain, podIp);
+        redisTemplate.opsForValue().set("route:" + domain, podIp + ":5173", previewTtlMinutes, TimeUnit.MINUTES);
+        log.info("Route Registered: {} -> {} (TTL {}m)", domain, podIp, previewTtlMinutes);
     }
 
     private void execCommand(String podName, String container, String... command) {
